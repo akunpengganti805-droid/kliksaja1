@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Peringatan Keamanan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #000;
+            color: #ff3333;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden; /* Mencegah scroll */
+            user-select: none; /* Mencegah seleksi teks */
+            margin: 0;
+            height: 100vh;
+            width: 100vw;
+        }
+        
+        .blink-fast {
+            animation: blinker 0.5s linear infinite;
+        }
+        
+        .blink-slow {
+            animation: blinker 1.5s linear infinite;
+        }
+
+        @keyframes blinker {
+            50% { opacity: 0; }
+        }
+
+        /* Scanline effect */
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.2));
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 50;
+            display: none; /* Disembunyikan di awal */
+        }
+
+        #locked-screen {
+            display: none;
+        }
+
+        /* Styling untuk layar umpan (Fake Update) */
+        #decoy-screen {
+            background-color: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            cursor: default;
+        }
+
+        /* Animasi spinner loading */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center flex-col relative" onclick="triggerPrank()">
+
+    <!-- Efek scanline untuk layar ransomware -->
+    <div id="scanline-effect" class="scanlines"></div>
+
+    <!-- Layar Umpan (Fake System Update) -->
+    <!-- Saat diklik/disentuh di mana saja, fungsi triggerPrank() akan berjalan -->
+    <div id="decoy-screen" class="z-20 w-full h-full flex flex-col items-center justify-center absolute top-0 left-0">
+        <div class="text-center">
+            <div class="spinner"></div>
+            <h2 class="text-xl font-semibold mb-2">Memperbarui Sistem...</h2>
+            <p class="text-gray-400 text-sm mb-1">Mengunduh pembaruan keamanan (45%)</p>
+            <p class="text-gray-500 text-xs mt-8">Mohon jangan matikan perangkat Anda.</p>
+        </div>
+    </div>
+
+    <!-- Layar Terkunci (Prank) - Disembunyikan di awal -->
+    <div id="locked-screen" class="z-10 w-full h-full bg-red-900 flex flex-col items-center justify-center p-4 absolute top-0 left-0">
+        <div class="max-w-2xl text-center">
+            <h1 class="text-5xl md:text-7xl font-bold text-white blink-fast mb-4 flex items-center justify-center">
+                <span class="mr-4">⚠️</span> PERINGATAN <span class="ml-4">⚠️</span>
+            </h1>
+            <h2 class="text-2xl md:text-4xl text-white mb-8 font-bold">PERANGKAT ANDA TELAH DIKUNCI</h2>
+            
+            <p class="text-lg md:text-xl text-red-200 mb-4 bg-black p-4 rounded border border-red-500 inline-block shadow-lg">
+                Sistem mendeteksi aktivitas mencurigakan. Seluruh data telah dienkripsi untuk keamanan.
+            </p>
+            
+            <p class="text-md text-white mb-8 blink-slow mt-4 font-bold">
+                JANGAN COBA MATIKAN PERANGKAT ATAU DATA AKAN HILANG PERMANEN.
+            </p>
+
+            <!-- Area Input Kode (Perlu klik stop propagation agar tidak trigger prank ulang) -->
+            <div class="bg-black p-6 rounded-lg border-2 border-red-500 shadow-[0_0_30px_rgba(255,0,0,0.6)]" onclick="event.stopPropagation();">
+                <p class="text-white mb-2 text-sm uppercase tracking-widest">Masukkan Kode Dekripsi Admin:</p>
+                <div class="flex items-center justify-center mb-4">
+                    <input type="password" id="unlock-code" class="bg-gray-900 border-2 border-red-500 text-white text-center text-2xl py-3 px-4 rounded-l-lg outline-none focus:border-red-400 w-48 tracking-[0.5em]" placeholder="••••">
+                    <button onclick="checkCode()" class="bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-6 rounded-r-lg border-y-2 border-r-2 border-red-500 transition duration-300 h-[60px]">
+                        VERIFIKASI
+                    </button>
+                </div>
+                <p id="error-message" class="text-red-500 text-sm font-bold opacity-0 transition-opacity">Kode salah! Akses ditolak.</p>
+            </div>
+            
+            <div class="mt-12 text-xs text-red-400">
+                Waktu tersisa sebelum penghapusan data: <span id="timer" class="font-bold text-white text-lg">00:00:00</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layar Sukses -->
+    <div id="success-screen" class="hidden z-30 w-full h-full bg-black flex flex-col items-center justify-center p-4 absolute top-0 left-0" onclick="event.stopPropagation();">
+        <div class="text-center">
+            <h1 class="text-5xl font-bold text-green-500 mb-4">✓ AKSES DIBERIKAN</h1>
+            <p class="text-xl text-gray-300">Sistem berhasil dipulihkan. Enkripsi dibatalkan.</p>
+            <button onclick="location.reload()" class="mt-8 bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white py-2 px-6 rounded transition">
+                Tutup Sistem
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- KONFIGURASI ADMIN ---
+        const ADMIN_CODE = "8899"; // Ganti kode ini jika diinginkan
+        let isPrankActive = false;
+        
+        // Variabel Audio
+        let audioCtx;
+        let oscillator1;
+        let oscillator2;
+        let gainNode;
+        let sirenInterval;
+
+        // Elemen DOM
+        const decoyScreen = document.getElementById('decoy-screen');
+        const lockedScreen = document.getElementById('locked-screen');
+        const successScreen = document.getElementById('success-screen');
+        const scanlineEffect = document.getElementById('scanline-effect');
+        const inputCode = document.getElementById('unlock-code');
+        const errorMessage = document.getElementById('error-message');
+        const timerElement = document.getElementById('timer');
+
+        // Fungsi memanipulasi history agar tombol back tidak mudah digunakan
+        function blockBackButton() {
+            history.pushState(null, null, location.href);
+            window.onpopstate = function () {
+                history.go(1);
+            };
+        }
+
+        // Fungsi membuat suara sirine (menggunakan Web Audio API, tanpa file eksternal)
+        function playSiren() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            oscillator1 = audioCtx.createOscillator();
+            oscillator2 = audioCtx.createOscillator();
+            gainNode = audioCtx.createGain();
+
+            oscillator1.type = 'square';
+            oscillator2.type = 'sawtooth';
+
+            gainNode.gain.value = 0.3; // Volume ditingkatkan sedikit
+
+            oscillator1.connect(gainNode);
+            oscillator2.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            oscillator1.start();
+            oscillator2.start();
+
+            let isHigh = false;
+            
+            // Loop frekuensi untuk efek sirine
+            sirenInterval = setInterval(() => {
+                if (isHigh) {
+                    oscillator1.frequency.setTargetAtTime(850, audioCtx.currentTime, 0.05);
+                    oscillator2.frequency.setTargetAtTime(860, audioCtx.currentTime, 0.05);
+                } else {
+                    oscillator1.frequency.setTargetAtTime(650, audioCtx.currentTime, 0.05);
+                    oscillator2.frequency.setTargetAtTime(660, audioCtx.currentTime, 0.05);
+                }
+                isHigh = !isHigh;
+            }, 400); // Ganti nada lebih cepat
+        }
+
+        function stopSiren() {
+            if (oscillator1 && oscillator2) {
+                clearInterval(sirenInterval);
+                oscillator1.stop();
+                oscillator2.stop();
+                oscillator1.disconnect();
+                oscillator2.disconnect();
+            }
+        }
+
+        // Menjalankan Prank saat layar disentuh/diklik
+        function triggerPrank() {
+            // Cegah trigger berulang jika sudah aktif
+            if (isPrankActive) return;
+            isPrankActive = true;
+
+            // Minta Fullscreen
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(err => console.log("Fullscreen ditolak:", err));
+            } else if (elem.webkitRequestFullscreen) { /* Safari */
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) { /* IE11 */
+                elem.msRequestFullscreen();
+            }
+
+            // Mulai mekanisme prank
+            blockBackButton();
+            playSiren();
+            startTimer();
+
+            // Sembunyikan umpan, tampilkan ransomware
+            decoyScreen.style.display = 'none';
+            scanlineEffect.style.display = 'block';
+            lockedScreen.style.display = 'flex';
+            
+            // Fokus otomatis ke input agar keyboard bisa muncul di HP
+            setTimeout(() => inputCode.focus(), 500);
+        }
+
+        // Cek kode dari input
+        function checkCode() {
+            if (inputCode.value === ADMIN_CODE) {
+                // Kode Benar
+                stopSiren();
+                lockedScreen.style.display = 'none';
+                scanlineEffect.style.display = 'none';
+                successScreen.style.display = 'flex';
+                successScreen.classList.remove('hidden');
+                
+                // Keluar dari fullscreen jika bisa
+                if (document.exitFullscreen) {
+                    document.exitFullscreen().catch(()=>{});
+                }
+            } else {
+                // Kode Salah
+                errorMessage.style.opacity = '1';
+                inputCode.value = '';
+                inputCode.classList.add('border-white', 'bg-red-500'); 
+                
+                setTimeout(() => {
+                    errorMessage.style.opacity = '0';
+                    inputCode.classList.remove('border-white', 'bg-red-500');
+                    inputCode.focus();
+                }, 1500);
+            }
+        }
+
+        // Timer Palsu (Countdown dari 24 jam)
+        function startTimer() {
+            let totalSeconds = 24 * 60 * 60 - 1; // 24 jam
+            setInterval(() => {
+                let hours = Math.floor(totalSeconds / 3600);
+                let minutes = Math.floor((totalSeconds % 3600) / 60);
+                let seconds = totalSeconds % 60;
+                
+                timerElement.textContent = 
+                    String(hours).padStart(2, '0') + ":" + 
+                    String(minutes).padStart(2, '0') + ":" + 
+                    String(seconds).padStart(2, '0');
+                    
+                if(totalSeconds > 0) totalSeconds--;
+            }, 1000);
+        }
+
+        // Jalankan cek kode jika menekan tombol Enter
+        inputCode.addEventListener("keypress", function(event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                checkCode();
+            }
+        });
+
+        // Simulasi persentase loading naik di layar umpan
+        let progress = 45;
+        const progressText = document.querySelector('#decoy-screen p.text-sm');
+        setInterval(() => {
+            if(!isPrankActive && progress < 99) {
+                // Naik secara acak pelan-pelan
+                if(Math.random() > 0.7) {
+                    progress += 1;
+                    progressText.textContent = `Mengunduh pembaruan keamanan (${progress}%)`;
+                }
+            }
+        }, 2000);
+
+    </script>
+</body>
+</html>
